@@ -93,7 +93,20 @@ function changedSince(commit) {
 	return committed.split("\n").filter(Boolean);
 }
 
-const uncommitted = (git("status", "--porcelain") ?? "")
+// Porcelain output is column-based: `XY` then a space then the path. It must not be
+// trimmed — the first line of a `git status --porcelain` run starts with a space for
+// a modified-but-unstaged file, and trimming it drops one character from that path,
+// so `.github/workflows/x.yml` is read as `github/workflows/x.yml` and never matches a
+// `.github/**` source.
+function gitVerbatim(...argv) {
+	try {
+		return execFileSync("git", argv, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\r\n/g, "\n");
+	} catch {
+		return null;
+	}
+}
+
+const uncommitted = (gitVerbatim("status", "--porcelain") ?? "")
 	.split("\n")
 	.filter(Boolean)
 	.map((line) => line.slice(3).split(" -> ").pop());
